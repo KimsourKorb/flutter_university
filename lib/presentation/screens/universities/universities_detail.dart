@@ -1,71 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../domain/models/university_model.dart';
-import '../../../core/services/api_service.dart';
+import '../../../data/models/university_model.dart';
+import '../../providers/university_provider.dart';
+import '../majors/majors_detail.dart';
 
-class UniversityDetailScreen extends StatefulWidget {
+class UniversityDetailScreen extends ConsumerWidget {
   final int universityId;
 
   const UniversityDetailScreen({Key? key, required this.universityId})
       : super(key: key);
 
   @override
-  State<UniversityDetailScreen> createState() => _UniversityDetailScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncUniversity = ref.watch(universityDetailProvider(universityId));
 
-class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
-  University? _university;
-  bool _isLoading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUniversity();
-  }
-
-  Future<void> _loadUniversity() async {
-    try {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
-      final university = await ApiService.getUniversity(widget.universityId);
-      setState(() {
-        _university = university;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _error = 'Failed to load university details.';
-        _isLoading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? _buildError()
-              : _buildContent(),
+      body: asyncUniversity.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => _buildError(context, ref),
+        data: (university) => _buildContent(context, ref, university),
+      ),
     );
   }
 
-  Widget _buildError() {
+  Widget _buildError(BuildContext context, WidgetRef ref) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.wifi_off, size: 56, color: Colors.grey.shade300),
           const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: Colors.grey.shade500)),
+          Text('Failed to load university details.',
+              style: TextStyle(color: Colors.grey.shade500)),
           const SizedBox(height: 16),
           ElevatedButton.icon(
-            onPressed: _loadUniversity,
+            onPressed: () => ref.invalidate(universityDetailProvider(universityId)),
             icon: const Icon(Icons.refresh),
             label: const Text('Retry'),
             style: ElevatedButton.styleFrom(
@@ -78,17 +49,17 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
     );
   }
 
-  Widget _buildContent() {
-    final university = _university!;
+  Widget _buildContent(BuildContext context, WidgetRef ref, UniversityModel university) {
+    final isPublic = university.type == 'public';
+    final accentColor = isPublic ? AppColors.primary : Colors.deepPurple;
+
     return CustomScrollView(
       slivers: [
-        // ── Hero App Bar ──────────────────────────────────────
+        // ── Hero App Bar ─────────────────────────────────────────────────────
         SliverAppBar(
           expandedHeight: 220,
           pinned: true,
-          backgroundColor: university.type == 'public'
-              ? AppColors.primary
-              : Colors.deepPurple,
+          backgroundColor: accentColor,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () => Navigator.pop(context),
@@ -99,17 +70,16 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
                 university.isFavorite ? Icons.favorite : Icons.favorite_border,
                 color: university.isFavorite ? Colors.red.shade300 : Colors.white,
               ),
-              onPressed: () {
-                setState(() => university.isFavorite = !university.isFavorite);
-                // TODO: hook up to favorites API
-              },
+              onPressed: () => ref
+                  .read(universityDetailProvider(universityId).notifier)
+                  .toggleFavorite(),
             ),
           ],
           flexibleSpace: FlexibleSpaceBar(
             background: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: university.type == 'public'
+                  colors: isPublic
                       ? [AppColors.primary.withOpacity(0.8), AppColors.primary]
                       : [Colors.deepPurple.shade300, Colors.deepPurple],
                   begin: Alignment.topLeft,
@@ -159,64 +129,69 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
           ),
         ),
 
-        // ── Body Content ──────────────────────────────────────
+        // ── Body ─────────────────────────────────────────────────────────────
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Quick info chips
-                _buildQuickInfo(university),
+                _buildQuickInfo(university, accentColor),
                 const SizedBox(height: 20),
 
-                // About section
+                // About
                 _buildSection(
                   title: 'About',
                   child: Text(
                     university.description,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade700,
-                      height: 1.6,
-                    ),
+                    style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.6),
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                // Admission requirements
+                // Majors offered
+                _buildSection(
+                  title: 'Majors Offered',
+                  child: university.majors.isEmpty
+                      ? Text(
+                          'No majors listed for this university yet.',
+                          style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+                        )
+                      : Column(
+                          children: university.majors
+                              .map((m) => _majorTile(context, m, accentColor))
+                              .toList(),
+                        ),
+                ),
+                const SizedBox(height: 20),
+
+                // Admission
                 if (university.admissionRequirements != null)
                   _buildSection(
                     title: 'Admission Requirements',
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.checklist,
-                            color: AppColors.primary, size: 20),
+                        Icon(Icons.checklist, color: AppColors.primary, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             university.admissionRequirements!,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey.shade700,
-                              height: 1.6,
-                            ),
+                            style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.6),
                           ),
                         ),
                       ],
                     ),
                   ),
-                const SizedBox(height: 20),
+                if (university.admissionRequirements != null) const SizedBox(height: 20),
 
-                // Contact / Website
+                // Website
                 if (university.website != null)
                   _buildSection(
                     title: 'Contact & Website',
                     child: Row(
                       children: [
-                        Icon(Icons.language,
-                            color: AppColors.primary, size: 20),
+                        Icon(Icons.language, color: AppColors.primary, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -233,7 +208,6 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
                   ),
                 const SizedBox(height: 32),
 
-                // Apply button
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -241,16 +215,13 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
                     icon: const Icon(Icons.school),
                     label: const Text('Visit University Website'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: accentColor,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      textStyle: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
@@ -263,39 +234,83 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
     );
   }
 
-  Widget _buildQuickInfo(University university) {
+  Widget _majorTile(BuildContext context, UniversityMajor major, Color accentColor) {
+    final color = _categoryColor(major.categoryName);
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => MajorDetailScreen(majorId: major.id)),
+      ),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withOpacity(0.2)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(_categoryIcon(major.categoryName), color: color, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(major.name,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${major.categoryName} • ${major.durationYears} years',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey.shade400),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickInfo(UniversityModel university, Color accentColor) {
     return Row(
       children: [
         _buildInfoChip(
           icon: Icons.location_on,
-          label: university.city,
+          label: university.city ?? university.country,
           color: Colors.blue,
         ),
         const SizedBox(width: 8),
         _buildInfoChip(
           icon: Icons.star,
-          label: university.rankLabel,
+          label: university.ranking != null
+              ? 'Rank #${university.ranking!.toStringAsFixed(0)}'
+              : 'Unranked',
           color: Colors.amber.shade700,
         ),
         const SizedBox(width: 8),
         _buildInfoChip(
-          icon: university.type == 'public'
-              ? Icons.account_balance
-              : Icons.business,
-          label: university.typeLabel,
-          color: university.type == 'public'
-              ? AppColors.primary
-              : Colors.deepPurple,
+          icon: university.type == 'public' ? Icons.account_balance : Icons.business,
+          label: university.type[0].toUpperCase() + university.type.substring(1),
+          color: accentColor,
         ),
       ],
     );
   }
 
-  Widget _buildInfoChip({
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
+  Widget _buildInfoChip({required IconData icon, required String label, required Color color}) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -310,11 +325,7 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
             const SizedBox(height: 4),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -337,14 +348,9 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
-            ),
-          ),
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
           const Divider(height: 20),
           child,
         ],
@@ -352,11 +358,29 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
     );
   }
 
+  Color _categoryColor(String category) {
+    switch (category.toLowerCase()) {
+      case 'engineering': return const Color(0xFF1565C0);
+      case 'science':     return const Color(0xFF2E7D32);
+      case 'business':    return const Color(0xFFE65100);
+      case 'arts':        return const Color(0xFF6A1B9A);
+      default:            return AppColors.primary;
+    }
+  }
+
+  IconData _categoryIcon(String category) {
+    switch (category.toLowerCase()) {
+      case 'engineering': return Icons.engineering_outlined;
+      case 'science':     return Icons.science_outlined;
+      case 'business':    return Icons.business_center_outlined;
+      case 'arts':        return Icons.palette_outlined;
+      default:            return Icons.book_outlined;
+    }
+  }
+
   String _getInitials(String name) {
     final words = name.trim().split(' ');
-    if (words.length >= 2) {
-      return '${words[0][0]}${words[1][0]}'.toUpperCase();
-    }
+    if (words.length >= 2) return '${words[0][0]}${words[1][0]}'.toUpperCase();
     return name.substring(0, 2).toUpperCase();
   }
 }

@@ -3,109 +3,66 @@ class UserModel {
   final String name;
   final String email;
   final String? phone;
-  final List<String>? interests;
-  final String? token;
-  final String? avatarUrl;
-  final DateTime? createdAt;
+  final String? avatar;
+  final List<String> interests;
 
-  UserModel({
+  const UserModel({
     this.id,
     required this.name,
     required this.email,
     this.phone,
-    this.interests,
-    this.token,
-    this.avatarUrl,
-    this.createdAt,
+    this.avatar,
+    this.interests = const [],
   });
 
-  // From JSON
+  String get initials {
+    final words = name.trim().split(' ');
+    if (words.length >= 2) {
+      return '${words[0][0]}${words[1][0]}'.toUpperCase();
+    }
+    return name.substring(0, name.length < 2 ? name.length : 2).toUpperCase();
+  }
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
+    List<String> interests = [];
+    final raw = json['interests'];
+    if (raw is List) {
+      interests = raw.map((e) => e.toString()).toList();
+    }
     return UserModel(
       id: json['id'] as int?,
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       phone: json['phone'] as String?,
-      interests: json['interests'] != null
-          ? List<String>.from(json['interests'] as List)
-          : null,
-      token: json['token'] as String?,
-      avatarUrl: json['avatar_url'] as String?,
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
-          : null,
+      avatar: json['avatar'] as String?,
+      interests: interests,
     );
   }
 
-  // To JSON
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'email': email,
-      'phone': phone,
-      'interests': interests,
-      'token': token,
-      'avatar_url': avatarUrl,
-      'created_at': createdAt?.toIso8601String(),
-    };
-  }
+  Map<String, dynamic> toJson() => {
+        if (id != null) 'id': id,
+        'name': name,
+        'email': email,
+        if (phone != null) 'phone': phone,
+        if (avatar != null) 'avatar': avatar,
+        'interests': interests,
+      };
 
-  // CopyWith method for immutability
   UserModel copyWith({
     int? id,
     String? name,
     String? email,
     String? phone,
+    String? avatar,
     List<String>? interests,
-    String? token,
-    String? avatarUrl,
-    DateTime? createdAt,
   }) {
     return UserModel(
       id: id ?? this.id,
       name: name ?? this.name,
       email: email ?? this.email,
       phone: phone ?? this.phone,
+      avatar: avatar ?? this.avatar,
       interests: interests ?? this.interests,
-      token: token ?? this.token,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
-      createdAt: createdAt ?? this.createdAt,
     );
-  }
-
-  // Get user initials for avatar
-  String get initials {
-    final names = name.split(' ');
-    if (names.length >= 2) {
-      return '${names[0][0]}${names[1][0]}'.toUpperCase();
-    }
-    return name.isNotEmpty ? name[0].toUpperCase() : 'U';
-  }
-
-  // Get first name
-  String get firstName {
-    final names = name.split(' ');
-    return names.isNotEmpty ? names[0] : name;
-  }
-
-  @override
-  String toString() {
-    return 'UserModel(id: $id, name: $name, email: $email)';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-
-    return other is UserModel &&
-        other.id == id &&
-        other.name == name &&
-        other.email == email;
-  }
-
-  @override
-  int get hashCode {
-    return id.hashCode ^ name.hashCode ^ email.hashCode;
   }
 }

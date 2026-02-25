@@ -44,65 +44,41 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<bool> login(String email, String password) async {
     state = state.copyWith(isLoading: true, error: null);
-
     try {
       print('🔐 Attempting login with: $email');
-      
       final response = await DioClient.instance.post('/login', data: {
         'email': email,
         'password': password,
       });
-
       print('✅ Login successful!');
-      print('User: ${response.data['user']['name']}');
-
-      final userData = response.data['user'];
-      final token = response.data['token'];
-
-      final user = UserModel.fromJson(userData);
-
-      // Save token
+      final user = UserModel.fromJson(response.data['user']);
+      final token = response.data['token'] as String;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
-      print('💾 Token saved: ${token.substring(0, 20)}...');
-
       state = state.copyWith(
         isAuthenticated: true,
         isGuest: false,
         user: user,
         isLoading: false,
       );
-
       return true;
     } on DioException catch (e) {
       print('❌ Login failed!');
-      
-      String errorMessage = 'Login failed';
-      
+      String msg = 'Login failed';
       if (e.response != null) {
-        print('Response status: ${e.response?.statusCode}');
-        print('Response data: ${e.response?.data}');
-        errorMessage = e.response?.data['message'] ?? 'Invalid credentials';
+        msg = e.response?.data['message'] ?? 'Invalid credentials';
       } else if (e.type == DioExceptionType.connectionTimeout) {
-        errorMessage = 'Connection timeout - server not responding';
+        msg = 'Connection timeout - server not responding';
       } else if (e.type == DioExceptionType.connectionError) {
-        errorMessage = 'Cannot connect to server at ${ApiConfig.baseUrl}';
-        print('💡 Make sure Laravel is running: php artisan serve');
+        msg = 'Cannot connect to server at ${ApiConfig.baseUrl}';
       } else {
-        errorMessage = e.message ?? 'Network error';
+        msg = e.message ?? 'Network error';
       }
-
-      state = state.copyWith(
-        isLoading: false,
-        error: errorMessage,
-      );
+      state = state.copyWith(isLoading: false, error: msg);
       return false;
     } catch (e) {
-      print('❌ Unexpected error: $e');
       state = state.copyWith(
-        isLoading: false,
-        error: 'An unexpected error occurred',
-      );
+          isLoading: false, error: 'An unexpected error occurred');
       return false;
     }
   }
@@ -114,85 +90,99 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? phone,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
-
     try {
-      print('📝 Attempting registration: $email');
-      
       final response = await DioClient.instance.post('/register', data: {
         'name': name,
         'email': email,
         'password': password,
         if (phone != null && phone.isNotEmpty) 'phone': phone,
       });
-
-      print('✅ Registration successful!');
-
-      final userData = response.data['user'];
-      final token = response.data['token'];
-
-      final user = UserModel.fromJson(userData);
-
-      // Save token
+      final user = UserModel.fromJson(response.data['user']);
+      final token = response.data['token'] as String;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
-
       state = state.copyWith(
         isAuthenticated: true,
         isGuest: false,
         user: user,
         isLoading: false,
       );
-
       return true;
     } on DioException catch (e) {
-      String errorMessage = 'Registration failed';
-      
+      String msg = 'Registration failed';
       if (e.response != null) {
         final errors = e.response?.data['errors'];
         if (errors != null && errors is Map) {
-          errorMessage = errors.values.first[0];
+          msg = (errors.values.first as List).first.toString();
         } else {
-          errorMessage = e.response?.data['message'] ?? 'Registration failed';
+          msg = e.response?.data['message'] ?? 'Registration failed';
         }
       }
+      state = state.copyWith(isLoading: false, error: msg);
+      return false;
+    }
+  }
 
-      state = state.copyWith(
-        isLoading: false,
-        error: errorMessage,
-      );
+  // ── Update name / phone ───────────────────────────────────────────────────
+  Future<bool> updateProfile({
+    required String name,
+    String? phone,
+  }) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final response =
+          await DioClient.instance.put('/user/profile', data: {
+        'name': name,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+      });
+      final user = UserModel.fromJson(response.data);
+      state = state.copyWith(isLoading: false, user: user);
+      return true;
+    } on DioException catch (e) {
+      final msg =
+          e.response?.data['message'] ?? 'Failed to update profile';
+      state = state.copyWith(isLoading: false, error: msg);
+      return false;
+    }
+  }
+
+  // ── Update interests ──────────────────────────────────────────────────────
+  Future<bool> updateInterests(List<String> interests) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final response =
+          await DioClient.instance.put('/user/profile', data: {
+        'interests': interests,
+      });
+      final user = UserModel.fromJson(response.data);
+      state = state.copyWith(isLoading: false, user: user);
+      return true;
+    } on DioException catch (e) {
+      final msg =
+          e.response?.data['message'] ?? 'Failed to update interests';
+      state = state.copyWith(isLoading: false, error: msg);
       return false;
     }
   }
 
   void loginAsGuest() {
-    print('👤 Logging in as guest');
-    final guestUser = UserModel(
-      name: 'Guest User',
-      email: 'guest@example.com',
-    );
-
     state = state.copyWith(
       isAuthenticated: true,
       isGuest: true,
-      user: guestUser,
+      user: UserModel(name: 'Guest User', email: 'guest@example.com'),
     );
   }
 
   Future<void> logout() async {
-    print('👋 Logging out...');
     try {
       await DioClient.instance.post('/logout');
     } catch (e) {
       print('Logout error (non-critical): $e');
     }
-
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
-    
     DioClient.clearInstance();
-
     state = AuthState();
-    print('✅ Logged out successfully');
   }
 
   void clearError() {
@@ -200,6 +190,5 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 }
 
-final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
-  return AuthNotifier();
-});
+final authProvider =
+    StateNotifierProvider<AuthNotifier, AuthState>((ref) => AuthNotifier());

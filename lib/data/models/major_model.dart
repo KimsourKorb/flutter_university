@@ -1,82 +1,46 @@
-import 'category_model.dart';
-import 'career_path_model.dart';
-
 class MajorModel {
   final int id;
   final String name;
   final String description;
   final int categoryId;
   final String categoryName;
-  final String? image;
   final int durationYears;
-  final List<String> subjects;
   final bool isActive;
-  final List<CareerPathModel> careerPaths;
   final bool isFavorite;
-  final int? universityCount;
-  final DateTime? createdAt;
+  final List<MajorUniversity> universities;
 
-  MajorModel({
+  const MajorModel({
     required this.id,
     required this.name,
     required this.description,
     required this.categoryId,
     required this.categoryName,
-    this.image,
-    this.durationYears = 4,
-    this.subjects = const [],
-    this.isActive = true,
-    this.careerPaths = const [],
+    required this.durationYears,
+    required this.isActive,
     this.isFavorite = false,
-    this.universityCount,
-    this.createdAt,
+    this.universities = const [],
   });
 
   factory MajorModel.fromJson(Map<String, dynamic> json) {
+    final univList = json['universities'] as List? ?? [];
     return MajorModel(
       id: json['id'] as int,
-      name: json['name'] as String? ?? '',
+      name: json['name'] as String,
       description: json['description'] as String? ?? '',
-      categoryId: json['category_id'] as int,
-      categoryName: json['category_name'] as String? ?? 
-                    (json['category'] != null 
-                        ? json['category']['name'] as String? ?? ''
-                        : ''),
-      image: json['image'] as String?,
+      categoryId: json['category_id'] as int? ?? 0,
+      categoryName: (json['category'] as Map<String, dynamic>?)?['name']
+              as String? ??
+          json['category_name'] as String? ??
+          '',
       durationYears: json['duration_years'] as int? ?? 4,
-      subjects: json['subjects'] != null
-          ? List<String>.from(json['subjects'] as List)
-          : [],
-      isActive: json['is_active'] as bool? ?? true,
-      careerPaths: json['career_paths'] != null
-          ? (json['career_paths'] as List)
-              .map((c) => CareerPathModel.fromJson(c as Map<String, dynamic>))
-              .toList()
-          : [],
-      isFavorite: json['is_favorite'] as bool? ?? false,
-      universityCount: json['university_count'] as int?,
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
-          : null,
+      isActive: (json['is_active'] as dynamic) == true ||
+          (json['is_active'] as dynamic) == 1,
+      isFavorite: (json['is_favorite'] as dynamic) == true ||
+          (json['is_favorite'] as dynamic) == 1,
+      universities: univList
+          .map((e) => MajorUniversity.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'description': description,
-      'category_id': categoryId,
-      'category_name': categoryName,
-      'image': image,
-      'duration_years': durationYears,
-      'subjects': subjects,
-      'is_active': isActive,
-      'career_paths': careerPaths.map((c) => c.toJson()).toList(),
-      'is_favorite': isFavorite,
-      'university_count': universityCount,
-      'created_at': createdAt?.toIso8601String(),
-    };
   }
 
   MajorModel copyWith({
@@ -85,14 +49,10 @@ class MajorModel {
     String? description,
     int? categoryId,
     String? categoryName,
-    String? image,
     int? durationYears,
-    List<String>? subjects,
     bool? isActive,
-    List<CareerPathModel>? careerPaths,
     bool? isFavorite,
-    int? universityCount,
-    DateTime? createdAt,
+    List<MajorUniversity>? universities,
   }) {
     return MajorModel(
       id: id ?? this.id,
@@ -100,26 +60,34 @@ class MajorModel {
       description: description ?? this.description,
       categoryId: categoryId ?? this.categoryId,
       categoryName: categoryName ?? this.categoryName,
-      image: image ?? this.image,
       durationYears: durationYears ?? this.durationYears,
-      subjects: subjects ?? this.subjects,
       isActive: isActive ?? this.isActive,
-      careerPaths: careerPaths ?? this.careerPaths,
       isFavorite: isFavorite ?? this.isFavorite,
-      universityCount: universityCount ?? this.universityCount,
-      createdAt: createdAt ?? this.createdAt,
+      universities: universities ?? this.universities,
     );
   }
+}
 
-  @override
-  String toString() => 'MajorModel(id: $id, name: $name)';
+/// Lightweight university reference nested inside a major.
+class MajorUniversity {
+  final int id;
+  final String name;
+  final String type;
+  final String? city;
 
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is MajorModel && other.id == id;
+  const MajorUniversity({
+    required this.id,
+    required this.name,
+    required this.type,
+    this.city,
+  });
+
+  factory MajorUniversity.fromJson(Map<String, dynamic> json) {
+    return MajorUniversity(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      type: json['type'] as String? ?? 'public',
+      city: json['city'] as String?,
+    );
   }
-
-  @override
-  int get hashCode => id.hashCode;
 }

@@ -1,139 +1,121 @@
-import 'major_model.dart';
-
 class UniversityModel {
   final int id;
   final String name;
   final String description;
-  final String? logo;
-  final String? coverImage;
-  final String location;
-  final String type; // public, private, international
-  final double? ranking;
+  final String type;
   final String country;
   final String? city;
   final String? website;
+  final String? logo;
+  final double? ranking;
   final String? admissionRequirements;
-  final bool isActive;
-  final List<MajorModel> majors;
+  final int? establishedYear;
   final bool isFavorite;
-  final DateTime? createdAt;
+  final bool isActive;
+  final List<UniversityMajor> majors;
 
-  UniversityModel({
+  const UniversityModel({
     required this.id,
     required this.name,
     required this.description,
-    this.logo,
-    this.coverImage,
-    required this.location,
     required this.type,
-    this.ranking,
     required this.country,
     this.city,
     this.website,
+    this.logo,
+    this.ranking,
     this.admissionRequirements,
+    this.establishedYear,
+    this.isFavorite = false,
     this.isActive = true,
     this.majors = const [],
-    this.isFavorite = false,
-    this.createdAt,
   });
 
   factory UniversityModel.fromJson(Map<String, dynamic> json) {
+    final majorsList = json['majors'] as List? ?? [];
     return UniversityModel(
       id: json['id'] as int,
-      name: json['name'] as String? ?? '',
+      name: json['name'] as String,
       description: json['description'] as String? ?? '',
-      logo: json['logo'] as String?,
-      coverImage: json['cover_image'] as String?,
-      location: json['location'] as String? ?? '',
       type: json['type'] as String? ?? 'public',
-      ranking: json['ranking'] != null 
-          ? double.tryParse(json['ranking'].toString()) 
-          : null,
       country: json['country'] as String? ?? '',
       city: json['city'] as String?,
       website: json['website'] as String?,
+      logo: json['logo'] as String?,
+      ranking: json['ranking'] == null
+          ? null
+          : double.tryParse(json['ranking'].toString()),
       admissionRequirements: json['admission_requirements'] as String?,
-      isActive: json['is_active'] as bool? ?? true,
-      majors: json['majors'] != null
-          ? (json['majors'] as List)
-              .map((m) => MajorModel.fromJson(m as Map<String, dynamic>))
-              .toList()
-          : [],
-      isFavorite: json['is_favorite'] as bool? ?? false,
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
-          : null,
+      establishedYear: json['established_year'] as int?,
+      isFavorite: (json['is_favorite'] as dynamic) == true ||
+          (json['is_favorite'] as dynamic) == 1,
+      isActive: (json['is_active'] as dynamic) == true ||
+          (json['is_active'] as dynamic) == 1,
+      majors: majorsList
+          .map((e) => UniversityMajor.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'description': description,
-      'logo': logo,
-      'cover_image': coverImage,
-      'location': location,
-      'type': type,
-      'ranking': ranking,
-      'country': country,
-      'city': city,
-      'website': website,
-      'admission_requirements': admissionRequirements,
-      'is_active': isActive,
-      'majors': majors.map((m) => m.toJson()).toList(),
-      'is_favorite': isFavorite,
-      'created_at': createdAt?.toIso8601String(),
-    };
   }
 
   UniversityModel copyWith({
     int? id,
     String? name,
     String? description,
-    String? logo,
-    String? coverImage,
-    String? location,
     String? type,
-    double? ranking,
     String? country,
     String? city,
     String? website,
+    String? logo,
+    double? ranking,
     String? admissionRequirements,
-    bool? isActive,
-    List<MajorModel>? majors,
+    int? establishedYear,
     bool? isFavorite,
-    DateTime? createdAt,
+    bool? isActive,
+    List<UniversityMajor>? majors,
   }) {
     return UniversityModel(
       id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
-      logo: logo ?? this.logo,
-      coverImage: coverImage ?? this.coverImage,
-      location: location ?? this.location,
       type: type ?? this.type,
-      ranking: ranking ?? this.ranking,
       country: country ?? this.country,
       city: city ?? this.city,
       website: website ?? this.website,
-      admissionRequirements: admissionRequirements ?? this.admissionRequirements,
+      logo: logo ?? this.logo,
+      ranking: ranking ?? this.ranking,
+      admissionRequirements:
+          admissionRequirements ?? this.admissionRequirements,
+      establishedYear: establishedYear ?? this.establishedYear,
+      isFavorite: isFavorite ?? this.isFavorite,
       isActive: isActive ?? this.isActive,
       majors: majors ?? this.majors,
-      isFavorite: isFavorite ?? this.isFavorite,
-      createdAt: createdAt ?? this.createdAt,
     );
   }
+}
 
-  @override
-  String toString() => 'UniversityModel(id: $id, name: $name)';
+/// Lightweight major reference nested inside a university.
+class UniversityMajor {
+  final int id;
+  final String name;
+  final String categoryName;
+  final int durationYears;
 
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is UniversityModel && other.id == id;
+  const UniversityMajor({
+    required this.id,
+    required this.name,
+    required this.categoryName,
+    required this.durationYears,
+  });
+
+  factory UniversityMajor.fromJson(Map<String, dynamic> json) {
+    return UniversityMajor(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      categoryName: (json['category'] as Map<String, dynamic>?)?['name']
+              as String? ??
+          json['category_name'] as String? ??
+          '',
+      durationYears: json['duration_years'] as int? ?? 4,
+    );
   }
-
-  @override
-  int get hashCode => id.hashCode;
 }
