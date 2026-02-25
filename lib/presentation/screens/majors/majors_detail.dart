@@ -157,61 +157,114 @@ class MajorDetailScreen extends ConsumerWidget {
         context,
         MaterialPageRoute(builder: (_) => UniversityDetailScreen(universityId: u.id)),
       ),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.2)),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: Text(
-                  _initials(u.name),
-                  style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 13),
+            // Cover image thumbnail with logo overlay
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(12),
+                    bottomLeft: Radius.circular(12),
+                  ),
+                  child: u.coverImage != null
+                      ? Image.network(
+                          u.coverImage!,
+                          width: 90, height: 80,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => _uniImageFallback(u.name, color),
+                        )
+                      : _uniImageFallback(u.name, color),
                 ),
-              ),
+                // Small logo badge
+                if (u.logo != null)
+                  Positioned(
+                    bottom: 4, right: 4,
+                    child: Container(
+                      width: 26, height: 26,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(6),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 4)],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.network(u.logo!, fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const SizedBox()),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(u.name,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                  const SizedBox(height: 2),
-                  Text(
-                    u.city != null ? '${u.city}, Cambodia' : 'Cambodia',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(u.name,
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      Icon(Icons.location_on, size: 11, color: Colors.grey.shade400),
+                      const SizedBox(width: 2),
+                      Text(
+                        u.city != null ? '${u.city}, Cambodia' : 'Cambodia',
+                        style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                      ),
+                    ]),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        isPublic ? 'Public' : 'Private',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                isPublic ? 'Public' : 'Private',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey.shade400),
             ),
-            const SizedBox(width: 6),
-            Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey.shade400),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _uniImageFallback(String name, Color color) {
+    final words = name.trim().split(' ');
+    final initials = words.length >= 2
+        ? '${words[0][0]}${words[1][0]}'.toUpperCase()
+        : name.substring(0, name.length < 2 ? name.length : 2).toUpperCase();
+    return Container(
+      width: 90, height: 80,
+      color: color.withOpacity(0.1),
+      child: Center(
+        child: Text(initials,
+            style: TextStyle(
+                color: color, fontSize: 20, fontWeight: FontWeight.bold)),
       ),
     );
   }

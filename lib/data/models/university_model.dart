@@ -12,6 +12,8 @@ class UniversityModel {
   final int? establishedYear;
   final bool isFavorite;
   final bool isActive;
+  final String? coverImage;
+  final List<String> images;
   final List<UniversityMajor> majors;
 
   const UniversityModel({
@@ -28,6 +30,8 @@ class UniversityModel {
     this.establishedYear,
     this.isFavorite = false,
     this.isActive = true,
+    this.coverImage,
+    this.images = const [],
     this.majors = const [],
   });
 
@@ -51,6 +55,8 @@ class UniversityModel {
           (json['is_favorite'] as dynamic) == 1,
       isActive: (json['is_active'] as dynamic) == true ||
           (json['is_active'] as dynamic) == 1,
+      coverImage: json['cover_image'] as String?,
+      images: (json['images'] as List? ?? []).map((e) => e.toString()).toList(),
       majors: majorsList
           .map((e) => UniversityMajor.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -71,6 +77,8 @@ class UniversityModel {
     int? establishedYear,
     bool? isFavorite,
     bool? isActive,
+    String? coverImage,
+    List<String>? images,
     List<UniversityMajor>? majors,
   }) {
     return UniversityModel(
@@ -88,6 +96,8 @@ class UniversityModel {
       establishedYear: establishedYear ?? this.establishedYear,
       isFavorite: isFavorite ?? this.isFavorite,
       isActive: isActive ?? this.isActive,
+      coverImage: coverImage ?? this.coverImage,
+      images: images ?? this.images,
       majors: majors ?? this.majors,
     );
   }

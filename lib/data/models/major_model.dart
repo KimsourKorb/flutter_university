@@ -74,12 +74,16 @@ class MajorUniversity {
   final String name;
   final String type;
   final String? city;
+  final String? logo;
+  final String? coverImage;
 
   const MajorUniversity({
     required this.id,
     required this.name,
     required this.type,
     this.city,
+    this.logo,
+    this.coverImage,
   });
 
   factory MajorUniversity.fromJson(Map<String, dynamic> json) {
@@ -88,6 +92,8 @@ class MajorUniversity {
       name: json['name'] as String,
       type: json['type'] as String? ?? 'public',
       city: json['city'] as String?,
+      logo: json['logo'] as String?,
+      coverImage: json['cover_image'] as String?,
     );
   }
 }
